@@ -4,7 +4,7 @@ from machine import Pin
 PIN_GAUCHE = 1
 PIN_DROITE = 3
 PIN_OK = 2
-#PIN_TOUCH = 10
+PIN_TOUCH = 10
 
 
 # ===== INITIALISATION DES BOUTONS =====
