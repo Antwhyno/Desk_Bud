@@ -20,7 +20,7 @@ oled.show()
 import wifi
 
 # ===== Boutons, pages, yeux =====
-from boutons import gauche, droite, ok
+from boutons import gauche, droite, ok, touch
 import pages
 import yeux
 
@@ -58,6 +58,10 @@ while True:
 
     if ok.appui():
         pages.bouton_ok(oled, page_actuelle)
+
+    if touch.appui():
+        # Action quand on caresse/touche Desk_Bud :
+        yeux.definir_expression("amoureuse")  # ou une autre expression de yeux.py
 
     pages.rafraichir(oled, page_actuelle, t)
 

@@ -3,6 +3,7 @@ from config import (
     BTN_GAUCHE,
     BTN_DROITE,
     BTN_OK,
+    PIN_TOUCH,
     ANTI_REBOND_MS
 ) # importe le nom des broches
 
@@ -40,3 +41,4 @@ class Bouton:
 gauche = Bouton(BTN_GAUCHE)
 droite = Bouton(BTN_DROITE)
 ok = Bouton(BTN_OK)
+touch = Bouton(BTN_TOUCH, actif=1)
