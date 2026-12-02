@@ -1,13 +1,4 @@
-"""Logique des yeux et des expressions de Desk Bud.
-
-Ce module ne touche pas a l'ecran : il calcule l'image et la dessine
-dans le framebuffer qu'on lui donne. L'affichage (show) est fait par pages.py.
-
-    yeux.mettre_a_jour(t)   -> True si l'image a change
-    yeux.dessiner(oled)     -> dessine le visage (sans show)
-    yeux.definir_expression("joyeuse")
-    yeux.expression_suivante()
-"""
+"""Logique des yeux et des expressions de Desk Bud."""
 import math
 import random
 import time
@@ -15,16 +6,17 @@ import time
 LARGEUR = 128
 HAUTEUR = 64
 
-# largeur, hauteur, paupiere haute, joue basse, largeur bouche,
-# courbure bouche (positive = sourire), bouche ouverte
 EXPRESSIONS = {
-    "neutre":   (34, 36, 0,  0,  0,  0, 0),
-    "joyeuse":  (34, 30, 0, 13, 22,  4, 0),
-    "fatiguee": (34, 34, 13, 0,  0,  0, 0),
-    "surprise": (36, 42, 0,  0, 10,  0, 3),
-    "triste":   (34, 36, 5,  0, 14, -3, 0),
-    "curieuse": (34, 34, 0,  0,  0,  0, 0),
-    "endormie": (34, 36, 29, 0,  0,  0, 0),
+    "neutre":     (34, 36, 0,  0,  0,  0, 0),
+    "joyeuse":    (34, 30, 0, 13, 22,  4, 0),
+    "amoureuse":  (36, 34, 0,  0, 16,  3, 0),
+    "clin_doeil": (34, 34, 0,  8, 20,  4, 0),
+    "en_colere":  (34, 32, 0,  0, 16, -3, 0),
+    "fatiguee":   (34, 34, 13, 0,  0,  0, 0),
+    "surprise":   (36, 42, 0,  0, 10,  0, 3),
+    "triste":     (34, 36, 5,  0, 14, -3, 0),
+    "curieuse":   (34, 34, 0,  0,  0,  0, 0),
+    "endormie":   (34, 36, 29, 0,  0,  0, 0),
 }
 ORDRE_EXPRESSIONS = tuple(EXPRESSIONS.keys())
 
@@ -44,32 +36,29 @@ _cible_y = 0.0
 _mouvement_debut = 0
 _mouvement_duree = 1
 _signature = None
-_image = None   # derniere image calculee (parametres de dessin)
+_image = None
 
 
 def definir_expression(nom):
-    """Choisit une expression parmi neutre, joyeuse, fatiguee, surprise,
-    triste, curieuse et endormie. Renvoie False si le nom est inconnu."""
-    global _expression, _cible
+    global _expression, _cible, _prochaine_humeur
     if nom not in EXPRESSIONS:
         return False
     _expression = nom
     _cible = list(EXPRESSIONS[nom])
+    if nom == "amoureuse":
+        _prochaine_humeur = time.ticks_add(time.ticks_ms(), 5000)
+    elif nom in ("clin_doeil", "en_colere"):
+        _prochaine_humeur = time.ticks_add(time.ticks_ms(), 3500)
     return True
 
 
 def expression_suivante():
-    """Passe a l'expression suivante de la liste."""
     i = ORDRE_EXPRESSIONS.index(_expression)
     definir_expression(ORDRE_EXPRESSIONS[(i + 1) % len(ORDRE_EXPRESSIONS)])
 
 
 def _arrondir(valeur):
     return int(valeur + 0.5) if valeur >= 0 else -int(-valeur + 0.5)
-
-
-def _borner(valeur, minimum, maximum):
-    return max(minimum, min(maximum, valeur))
 
 
 def _rectangle(d, x, y, largeur, hauteur, couleur):
@@ -93,19 +82,52 @@ def _disque(d, cx, cy, rayon, couleur):
         _rectangle(d, cx - dx, cy + dy, 2 * dx + 1, 1, couleur)
 
 
-def _oeil(d, centre_x, centre_y, largeur, hauteur, paupiere):
+def _coeur(d, cx, cy, largeur, hauteur):
+    demi_l = largeur // 2
+    demi_h = hauteur // 2
+    if demi_l <= 0 or demi_h <= 0:
+        return
+    for py in range(-demi_h, demi_h + 1):
+        ny = -py / demi_h
+        for px in range(-demi_l, demi_l + 1):
+            nx = (px / demi_l) * 1.15
+            ny_dec = ny + 0.15
+            a = nx * nx + ny_dec * ny_dec - 1.0
+            if (a * a * a - (nx * nx) * (ny_dec * ny_dec * ny_dec)) <= 0:
+                _rectangle(d, cx + px, cy + py, 1, 1, 1)
+
+
+def _oeil(d, centre_x, centre_y, largeur, hauteur, paupiere, cote="gauche"):
+    if _expression == "amoureuse":
+        _coeur(d, centre_x, centre_y, largeur, hauteur)
+        return
+
+    if _expression == "clin_doeil" and cote == "droite":
+        demi = largeur // 2
+        for dx in range(-demi, demi + 1):
+            y = centre_y - _arrondir(4 * (1 - (dx * dx) / (demi * demi)))
+            _rectangle(d, centre_x + dx, y, 1, 3, 1)
+        return
+
     x = int(centre_x - largeur / 2)
     y = int(centre_y - hauteur / 2)
-    # Forme douce : rectangle central et quatre coins arrondis.
     rayon = min(8, largeur // 4, hauteur // 4)
     _rectangle(d, x + rayon, y, largeur - 2 * rayon, hauteur, 1)
     _rectangle(d, x, y + rayon, largeur, hauteur - 2 * rayon, 1)
-    for ox, oy in ((rayon, rayon), (largeur-rayon-1, rayon),
-                   (rayon, hauteur-rayon-1),
-                   (largeur-rayon-1, hauteur-rayon-1)):
+    for ox, oy in ((rayon, rayon), (largeur - rayon - 1, rayon),
+                   (rayon, hauteur - rayon - 1),
+                   (largeur - rayon - 1, hauteur - rayon - 1)):
         _disque(d, x + ox, y + oy, rayon, 1)
+
     if paupiere > 0:
         _rectangle(d, x, y, largeur, min(hauteur, int(paupiere)), 0)
+
+    if _expression == "en_colere":
+        for i in range(largeur):
+            ratio = (i / largeur) if cote == "gauche" else (1.0 - i / largeur)
+            h_masque = _arrondir(ratio * (hauteur * 0.48))
+            if h_masque > 0:
+                _rectangle(d, x + i, y, 1, h_masque, 0)
 
 
 def _bouche(d, cx, cy, largeur, courbure, ouverture):
@@ -123,7 +145,6 @@ def _animer_regard(t):
     global _mouvement_debut, _mouvement_duree
     ecoule = time.ticks_diff(t, _mouvement_debut)
 
-    # Une duree nulle signifie que le regard attend sa prochaine cible.
     if _mouvement_duree == 0:
         if ecoule >= 0:
             _cible_x = random.uniform(-1, 1)
@@ -134,7 +155,6 @@ def _animer_regard(t):
 
     if ecoule >= _mouvement_duree:
         _regard_x, _regard_y = _cible_x, _cible_y
-        # Pause entre deux mouvements du regard (plus longue = plus calme)
         _mouvement_debut = time.ticks_add(t, random.randint(1500, 5000))
         _mouvement_duree = 0
     else:
@@ -153,7 +173,6 @@ def _animer_clignement(t):
             if _blink_index >= len(_blink_seq):
                 _blink_seq = None
                 _blink = 1.0
-                # Delai entre deux clignements
                 _prochaine_blink = time.ticks_add(t, random.randint(3000, 8000))
             else:
                 _blink = _blink_seq[_blink_index]
@@ -165,10 +184,15 @@ def _animer_clignement(t):
 
 
 def _preparer(t):
-    """Calcule l'image. Renvoie True si elle a change depuis la derniere fois."""
     global _signature, _image
     largeur, hauteur, haut, bas, bouche_l, courbe, ouverture = _valeurs
-    # Valeurs arrondies : sinon l'image semble "changer" a chaque tour
+
+    if _expression == "amoureuse":
+        phase = (t % 800) / 800.0
+        pulsation = math.sin(phase * math.pi * 2) ** 4
+        largeur += pulsation * 6
+        hauteur += pulsation * 6
+
     largeur = _arrondir(largeur)
     bouche_l = _arrondir(bouche_l)
     ouverture = _arrondir(ouverture)
@@ -192,23 +216,22 @@ def _preparer(t):
 
 
 def dessiner(d):
-    """Dessine le visage dans le framebuffer de d (sans appeler show)."""
     if _image is None:
         return
     (gauche, droite, centres_y, largeur, hauteur_oeil, haut,
      bas, bouche_l, courbe, ouverture, dx, dy) = _image
     d.fill(0)
-    _oeil(d, gauche, centres_y, largeur, hauteur_oeil, haut)
-    _oeil(d, droite, centres_y, largeur, hauteur_oeil, haut)
-    if bas > 0:
+    _oeil(d, gauche, centres_y, largeur, hauteur_oeil, haut, "gauche")
+    _oeil(d, droite, centres_y, largeur, hauteur_oeil, haut, "droite")
+    if bas > 0 and _expression != "clin_doeil":
         _disque(d, gauche, centres_y + hauteur_oeil // 2 + 13, 23, 0)
         _disque(d, droite, centres_y + hauteur_oeil // 2 + 13, 23, 0)
+    elif bas > 0 and _expression == "clin_doeil":
+        _disque(d, gauche, centres_y + hauteur_oeil // 2 + 13, 23, 0)
     _bouche(d, 64 + dx // 2, 57 + dy // 2, bouche_l, courbe, ouverture)
 
 
 def mettre_a_jour(t=None):
-    """Fait avancer l'animation. Renvoie True si l'image a change
-    (il faut alors appeler dessiner puis oled.show)."""
     global _prochaine_humeur
     if t is None:
         t = time.ticks_ms()
@@ -216,7 +239,6 @@ def mettre_a_jour(t=None):
         _valeurs[i] += (_cible[i] - _valeurs[i]) * 0.2
     _animer_regard(t)
     _animer_clignement(t)
-    # Petites expressions spontanees lorsque l'expression est neutre.
     if _expression == "neutre" and time.ticks_diff(t, _prochaine_humeur) >= 0:
         nom = "joyeuse" if random.random() < 0.6 else "curieuse"
         definir_expression(nom)

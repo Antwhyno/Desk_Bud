@@ -51,17 +51,21 @@ while True:
     if droite.appui():
         page_actuelle = (page_actuelle + 1) % nombre_pages
         changer_page(page_actuelle)
+        print("droite")
 
     if gauche.appui():
         page_actuelle = (page_actuelle - 1) % nombre_pages
         changer_page(page_actuelle)
+        print("gauche")
 
     if ok.appui():
         pages.bouton_ok(oled, page_actuelle)
+        print("ok")
 
     if touch.appui():
         # Action quand on caresse/touche Desk_Bud :
         yeux.definir_expression("amoureuse")  # ou une autre expression de yeux.py
+        print("touch")
 
     pages.rafraichir(oled, page_actuelle, t)
 
