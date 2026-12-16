@@ -1,8 +1,8 @@
 import network
 from time import sleep_ms
 
-SSID = "COLYSE-Public"
-MOT_DE_PASSE = "21@COLYSE@"
+SSID = "maths"#"COLYSE-Public"
+MOT_DE_PASSE = "papillon"#"21@COLYSE@"
 
 def connexion_wifi():
     wlan = network.WLAN(network.STA_IF)
